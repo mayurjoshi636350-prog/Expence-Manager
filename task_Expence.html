@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Expense Manager</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;padding:20px;}
+.container{max-width:650px;margin:auto;background:white;border-radius:20px;box-shadow:0 20px 40px rgba(0,0,0,0.1);overflow:hidden;}
+.header{background:linear-gradient(135deg,#4facfe 0%,#00f2fe 100%);color:white;padding:30px;text-align:center;}
+.header h1{font-size:2.2em;margin-bottom:10px;}
+.content{padding:40px;}
+.input-group{margin-bottom:20px;}
+label{display:block;margin-bottom:8px;font-weight:600;color:#333;font-size:1.05em;}
+input[type="number"],input[type="text"]{width:100%;padding:12px;border:2px solid #e1e5e9;border-radius:10px;font-size:1em;}
+input:focus{outline:none;border-color:#4facfe;box-shadow:0 0 0 3px rgba(79,172,254,0.1);}
+.btn{background:linear-gradient(135deg,#4facfe 0%,#00f2fe 100%);color:white;border:none;padding:12px;border-radius:10px;font-size:1em;font-weight:600;cursor:pointer;width:100%;margin-top:5px;}
+.btn:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(79,172,254,0.3);}
+.btn-danger{background:linear-gradient(135deg,#ff6b6b 0%,#ee5a52 100%);}
+.btn-dark{background:linear-gradient(135deg,#434343 0%,#000000 100%);}
+.expenses-list{background:#f8f9fa;border-radius:10px;padding:15px;margin-top:15px;max-height:250px;overflow-y:auto;}
+.expense-item{display:flex;justify-content:space-between;padding:10px;background:white;border-radius:8px;margin-bottom:8px;box-shadow:0 2px 8px rgba(0,0,0,0.05);}
+.expense-amount{font-weight:bold;color:#e74c3c;}
+.summary{background:linear-gradient(135deg,#11998e 0%,#38ef7d 100%);color:white;padding:20px;border-radius:12px;text-align:center;margin-top:20px;font-size:1.2em;font-weight:bold;}
+.summary.negative{background:linear-gradient(135deg,#ff6b6b 0%,#ee5a52 100%);}
+.hidden{display:none;}
+.income-display{background:linear-gradient(135deg,#11998e 0%,#38ef7d 100%);color:white;padding:12px;border-radius:8px;text-align:center;margin-bottom:15px;font-size:1.1em;font-weight:bold;}
+.action-buttons{margin-top:15px;display:flex;gap:10px;}
+.action-buttons button{width:50%;}
+</style>
+</head>
+<body>
+
+<div class="container">
+<div class="header">
+<h1>💰 Expense Manager</h1>
+<p>Track your monthly expenses and savings</p>
+</div>
+
+<div class="content">
+
+<div class="input-group">
+<label>Monthly Income (₹)</label>
+<input type="number" id="monthlyIncome" placeholder="Enter income">
+<button class="btn" onclick="setIncome()">Set Income</button>
+</div>
+
+<div id="incomeDisplay" class="income-display hidden"></div>
+
+<div id="expenseSection" class="hidden">
+<div class="input-group">
+<label>Expense Name</label>
+<input type="text" id="expenseName" placeholder="Rent, Food, Travel">
+</div>
+<div class="input-group">
+<label>Amount (₹)</label>
+<input type="number" id="expenseAmount" placeholder="0.00">
+</div>
+<button class="btn" onclick="addExpense()">Add Expense</button>
+</div>
+
+<div id="expensesList" class="expenses-list hidden"></div>
+
+<div id="summary" class="summary hidden">
+<div id="totalExpensesDisplay">Total Expenses: ₹0</div>
+<div id="savingsDisplay">Savings: ₹0</div>
+</div>
+
+<div class="action-buttons hidden" id="reportButtons">
+<button class="btn-dark" onclick="printReport()">🖨 Print</button>
+<button class="btn" onclick="generatePDF()">📄 Generate PDF</button>
+</div>
+
+<button class="btn-danger hidden" id="resetBtn" onclick="resetAll()">Reset All</button>
+
+</div>
+</div>
+
+<script>
+const { jsPDF } = window.jspdf;
+
+const rupeeFormatter=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
+let monthlyIncome=0;
+let expenses=[];
+let totalExpenses=0;
+
+function setIncome(){
+const incomeInput=document.getElementById('monthlyIncome');
+const income=parseFloat(incomeInput.value)||0;
+if(income<=0){alert("Enter valid income");return;}
+monthlyIncome=income;
+incomeInput.value="";
+document.getElementById('incomeDisplay').textContent="Monthly Income: "+rupeeFormatter.format(monthlyIncome);
+document.getElementById('incomeDisplay').classList.remove('hidden');
+document.getElementById('expenseSection').classList.remove('hidden');
+document.getElementById('resetBtn').classList.remove('hidden');
+updateSummary();
+}
+
+function addExpense(){
+const name=document.getElementById('expenseName').value.trim();
+const amount=parseFloat(document.getElementById('expenseAmount').value)||0;
+if(name==""||amount<=0){alert("Enter valid expense");return;}
+expenses.push({name,amount});
+totalExpenses+=amount;
+document.getElementById('expenseName').value="";
+document.getElementById('expenseAmount').value="";
+renderExpenses();
+updateSummary();
+}
+
+function renderExpenses(){
+const list=document.getElementById('expensesList');
+list.classList.remove('hidden');
+list.innerHTML="";
+expenses.forEach(exp=>{
+const div=document.createElement('div');
+div.className="expense-item";
+div.innerHTML=`<div>${exp.name}</div><div class="expense-amount">${rupeeFormatter.format(exp.amount)}</div>`;
+list.appendChild(div);
+});
+}
+
+function updateSummary(){
+if(monthlyIncome==0)return;
+const summary=document.getElementById('summary');
+const totalDisplay=document.getElementById('totalExpensesDisplay');
+const savingsDisplay=document.getElementById('savingsDisplay');
+const savings=monthlyIncome-totalExpenses;
+totalDisplay.textContent="Total Expenses: "+rupeeFormatter.format(totalExpenses);
+savingsDisplay.textContent="Savings: "+rupeeFormatter.format(savings);
+summary.classList.remove('hidden');
+document.getElementById('reportButtons').classList.remove('hidden');
+if(savings<0){summary.classList.add('negative');}
+else{summary.classList.remove('negative');}
+}
+
+function printReport(){
+let printWindow=window.open('','','width=800,height=600');
+printWindow.document.write("<h2>Expense Manager Report</h2>");
+printWindow.document.write("<p>Monthly Income: "+rupeeFormatter.format(monthlyIncome)+"</p>");
+printWindow.document.write("<h3>Expenses:</h3>");
+expenses.forEach(exp=>{
+printWindow.document.write("<p>"+exp.name+" : "+rupeeFormatter.format(exp.amount)+"</p>");
+});
+printWindow.document.write("<h3>Total Expenses: "+rupeeFormatter.format(totalExpenses)+"</h3>");
+printWindow.document.write("<h3>Savings: "+rupeeFormatter.format(monthlyIncome-totalExpenses)+"</h3>");
+printWindow.print();
+}
+
+function generatePDF(){
+const doc=new jsPDF();
+doc.setFontSize(18);
+doc.text("Expense Manager Report",20,20);
+doc.setFontSize(12);
+doc.text("Monthly Income: "+rupeeFormatter.format(monthlyIncome),20,35);
+doc.text("Expenses:",20,45);
+let y=55;
+expenses.forEach(exp=>{
+doc.text(exp.name+" : "+rupeeFormatter.format(exp.amount),20,y);
+y+=8;
+});
+doc.text("Total Expenses: "+rupeeFormatter.format(totalExpenses),20,y+5);
+doc.text("Savings: "+rupeeFormatter.format(monthlyIncome-totalExpenses),20,y+15);
+doc.save("Expense_Report.pdf");
+}
+
+function resetAll(){
+location.reload();
+}
+</script>
+</body>
+</html>
